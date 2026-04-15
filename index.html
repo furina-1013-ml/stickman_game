@@ -1,0 +1,2270 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>火柴人：暗影突围</title>
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            overflow: hidden;
+            background-color: #1a1a2e; /* 深邃的夜空蓝 */
+            font-family: "Microsoft YaHei", sans-serif;
+            touch-action: none;
+            user-select: none;
+        }
+        canvas {
+            display: block;
+        }
+        
+        /* 手机端横屏适配 */
+        @media (max-width: 768px) {
+            body {
+                position: fixed;
+                width: 100vh;
+                height: 100vw;
+                transform: rotate(90deg);
+                transform-origin: center center;
+                overflow: hidden;
+            }
+            
+            #gameCanvas {
+                position: absolute;
+                top: 0;
+                left: 0;
+            }
+            
+            .overlay {
+                position: fixed;
+                width: 100vh;
+                height: 100vw;
+                transform: rotate(90deg);
+                transform-origin: center center;
+            }
+            
+            #ui-layer {
+                position: absolute;
+                transform: rotate(90deg);
+                transform-origin: center center;
+            }
+            
+            #attack-btn {
+                position: absolute;
+                transform: rotate(90deg);
+                transform-origin: center center;
+            }
+            
+            .control-hint {
+                position: absolute;
+                transform: rotate(90deg);
+                transform-origin: center center;
+            }
+            
+            #mobile-controls {
+                position: fixed;
+                width: 100vh;
+                height: 100vw;
+                transform: rotate(90deg);
+                transform-origin: center center;
+            }
+            
+            #joystick {
+                transform: rotate(90deg);
+                transform-origin: center center;
+            }
+            
+            #joystick-knob {
+                transform: rotate(90deg);
+                transform-origin: center center;
+            }
+            
+            #jump-btn {
+                transform: rotate(90deg);
+                transform-origin: center center;
+            }
+        }
+        
+        /* UI 样式 */
+        .overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.85);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 100;
+            color: white;
+        }
+
+        .menu-content {
+            background: rgba(255, 255, 255, 0.05);
+            padding: 40px;
+            border-radius: 20px;
+            border: 2px solid #e74c3c;
+            text-align: center;
+            box-shadow: 0 0 30px rgba(231, 76, 60, 0.3);
+        }
+
+        .btn {
+            background: #e74c3c;
+            color: white;
+            border: none;
+            padding: 15px 50px;
+            font-size: 22px;
+            border-radius: 30px;
+            cursor: pointer;
+            transition: all 0.2s;
+            font-weight: bold;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+        }
+        .btn:active {
+            transform: scale(0.95);
+            background: #c0392b;
+        }
+
+        #ui-layer {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            color: white;
+            font-size: 24px;
+            font-weight: bold;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.8);
+            pointer-events: none;
+            z-index: 50;
+            display: flex;
+            align-items: center;
+            gap: 20px;
+        }
+
+        .hearts {
+            display: flex;
+            gap: 5px;
+        }
+
+        .heart {
+            color: #e74c3c;
+            text-shadow: 0 0 10px #e74c3c;
+            font-size: 28px;
+            transition: all 0.2s ease;
+        }
+
+        .heart.empty {
+            color: rgba(255,255,255,0.3);
+            text-shadow: none;
+        }
+
+        #attack-power {
+            margin-left: 20px;
+            color: #e67e22;
+            text-shadow: 0 0 10px #e67e22;
+        }
+
+        #shield-display {
+            margin-left: 20px;
+            color: #3498db;
+            text-shadow: 0 0 10px #3498db;
+        }
+
+        /* 攻击按钮 */
+        #attack-btn {
+            position: absolute;
+            bottom: 40px;
+            right: 40px;
+            width: 80px;
+            height: 80px;
+            background: rgba(231, 76, 60, 0.3);
+            border: 3px solid #e74c3c;
+            border-radius: 50%;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 60;
+            color: #e74c3c;
+            font-size: 40px;
+            cursor: pointer;
+            transition: all 0.1s;
+            user-select: none;
+        }
+        #attack-btn:active {
+            background: rgba(231, 76, 60, 0.6);
+            transform: scale(0.9);
+        }
+
+        /* 虚拟按键提示区 */
+        .control-hint {
+            position: absolute;
+            bottom: 30px;
+            color: rgba(255, 255, 255, 0.3);
+            font-size: 18px;
+            pointer-events: none;
+            z-index: 40;
+        }
+        #hint-left { left: 50px; }
+        #hint-right { right: 150px; } /* 避开攻击按钮 */
+
+        #game-over, #level-complete {
+            display: none;
+        }
+        
+        .stars {
+            color: #f1c40f;
+            font-size: 40px;
+            margin: 10px 0;
+            letter-spacing: 5px;
+        }
+    </style>
+</head>
+<body>
+    <div id="start-screen" class="overlay">
+        <div class="menu-content">
+            <h1 style="color: #e74c3c; font-size: 48px; margin-top: 0; text-shadow: 0 0 10px #e74c3c;">暗影征途</h1>
+            <p style="font-size: 18px; color: #aaa; margin-bottom: 30px;">左侧滑动移动，右侧点击跳跃，右下角攻击</p>
+            <button id="start-btn" class="btn">开始征途</button>
+        </div>
+    </div>
+
+    <div id="settings-screen" class="overlay" style="display: none;">
+        <div class="menu-content">
+            <h1 style="color: #3498db; font-size: 36px; margin-top: 0;">游戏设置</h1>
+            
+            <div style="margin: 20px 0;">
+                <label style="display: block; margin-bottom: 10px; font-size: 18px;">音量</label>
+                <input type="range" id="volume-slider" min="0" max="100" value="50" style="width: 100%;">
+            </div>
+            
+            <div style="margin: 20px 0;">
+                <label style="display: block; margin-bottom: 10px; font-size: 18px;">难度</label>
+                <select id="difficulty-select" style="width: 100%; padding: 10px; font-size: 16px; background: rgba(0,0,0,0.3); color: white; border: 1px solid #3498db; border-radius: 5px;">
+                    <option value="easy">简单</option>
+                    <option value="normal" selected>普通</option>
+                    <option value="hard">困难</option>
+                </select>
+            </div>
+            
+            <button id="back-btn" class="btn" style="margin-top: 30px; background: #95a5a6;">返回</button>
+        </div>
+    </div>
+
+    <div id="ui-layer" style="display: none;">
+        <div>关卡: <span id="level-display">1</span></div>
+        <div class="hearts" id="health-display">
+            <span class="heart">♥</span><span class="heart">♥</span><span class="heart">♥</span><span class="heart">♥</span><span class="heart">♥</span>
+        </div>
+        <div id="attack-power">攻击力: <span id="attack-power-display">25</span></div>
+        <div id="shield-display">护盾: <span id="shield-value">0</span></div>
+    </div>
+    
+    <div id="attack-btn" style="display: none;">⚔️</div>
+    
+    <!-- 手机端控制界面 -->
+    <div id="mobile-controls" style="display: none;">
+        <!-- 方向键 -->
+        <div style="position: absolute; bottom: 40px; left: 40px; width: 160px; height: 160px; background: rgba(255,255,255,0.1); border: 2px solid rgba(255,255,255,0.5); z-index: 60; display: grid; grid-template-columns: 1fr 1fr 1fr; grid-template-rows: 1fr 1fr 1fr; gap: 8px;">
+            <div style="grid-column: 2; grid-row: 1; background: rgba(255,255,255,0.2); display: flex; justify-content: center; align-items: center; color: white; font-size: 28px; border-radius: 8px;">↑</div>
+            <div style="grid-column: 1; grid-row: 2; background: rgba(255,255,255,0.2); display: flex; justify-content: center; align-items: center; color: white; font-size: 28px; border-radius: 8px;">←</div>
+            <div style="grid-column: 2; grid-row: 2; background: rgba(255,255,255,0.2); display: flex; justify-content: center; align-items: center; color: white; font-size: 28px; border-radius: 8px;">↓</div>
+            <div style="grid-column: 3; grid-row: 2; background: rgba(255,255,255,0.2); display: flex; justify-content: center; align-items: center; color: white; font-size: 28px; border-radius: 8px;">→</div>
+        </div>
+        <!-- 跳跃键 -->
+        <div id="jump-btn" style="position: absolute; bottom: 40px; right: 150px; width: 90px; height: 90px; background: rgba(52, 152, 219, 0.3); border: 3px solid #3498db; border-radius: 50%; display: flex; justify-content: center; align-items: center; z-index: 60; color: #3498db; font-size: 40px;">↑</div>
+    </div>
+    
+    <div id="hint-left" class="control-hint" style="display: none;">← 滑动移动 →</div>
+    <div id="hint-right" class="control-hint" style="display: none;">点击跳跃 ↑</div>
+
+    <div id="game-over" class="overlay">
+        <div class="menu-content">
+            <h1 style="color: #e74c3c; font-size: 40px;">突围失败</h1>
+            <p style="font-size: 20px; margin: 20px 0;">你倒在了第 <span id="fail-level">1</span> 关...</p>
+            <button id="restart-btn" class="btn">重新尝试本关</button>
+        </div>
+    </div>
+
+    <div id="level-complete" class="overlay">
+        <div class="menu-content">
+            <h1 style="color: #2ecc71; font-size: 40px;">关卡完成！</h1>
+            <div class="stars" id="star-display">★★★</div>
+            <p style="font-size: 20px; margin: 20px 0;">你成功突破了防线！</p>
+            <button id="next-level-btn" class="btn" style="background: #2ecc71;">下一关</button>
+        </div>
+    </div>
+
+    <canvas id="gameCanvas"></canvas>
+    
+    <!-- 音频元素 -->
+    <audio id="bgm" loop>Your browser does not support the audio element.</audio>
+    <audio id="jump-sound">Your browser does not support the audio element.</audio>
+    <audio id="attack-sound">Your browser does not support the audio element.</audio>
+    <audio id="hurt-sound">Your browser does not support the audio element.</audio>
+    <audio id="level-complete-sound">Your browser does not support the audio element.</audio>
+    <audio id="game-over-sound">Your browser does not support the audio element.</audio>
+
+    <script>
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        const startScreen = document.getElementById('start-screen');
+        const gameOverScreen = document.getElementById('game-over');
+        const levelCompleteScreen = document.getElementById('level-complete');
+        const uiLayer = document.getElementById('ui-layer');
+        const hintLeft = document.getElementById('hint-left');
+        const hintRight = document.getElementById('hint-right');
+        const attackBtn = document.getElementById('attack-btn');
+        const healthDisplay = document.getElementById('health-display');
+        const starDisplay = document.getElementById('star-display');
+        const failLevelDisplay = document.getElementById('fail-level');
+        const nextLevelBtn = document.getElementById('next-level-btn');
+        const attackPowerDisplay = document.getElementById('attack-power-display');
+        const shieldValueDisplay = document.getElementById('shield-value');
+        
+        // 手机端控制元素
+        const mobileControls = document.getElementById('mobile-controls');
+        const joystick = document.getElementById('joystick');
+        const joystickKnob = document.getElementById('joystick-knob');
+        const jumpBtn = document.getElementById('jump-btn');
+        
+        // 音频元素
+        const bgm = document.getElementById('bgm');
+        const jumpSound = document.getElementById('jump-sound');
+        const attackSound = document.getElementById('attack-sound');
+        const hurtSound = document.getElementById('hurt-sound');
+        const levelCompleteSound = document.getElementById('level-complete-sound');
+        const gameOverSound = document.getElementById('game-over-sound');
+
+        let width, height;
+        let animationFrameId = null;
+        let gameState = 'menu'; // menu, playing, gameover, complete
+        let currentLevel = 1;
+        const MAX_LEVELS = 10;
+        
+        // 第十关状态变量
+        let finalBossSpawned = false; // 最终boss是否已生成
+        let finalBossDefeated = false; // 最终boss是否被击败
+        
+        // 设置选项
+        let settings = {
+            volume: 0.5,
+            difficulty: 'normal' // easy, normal, hard
+        };
+        
+        // 音频管理
+        function setVolume(volume) {
+            bgm.volume = volume;
+            jumpSound.volume = volume * 0.8;
+            attackSound.volume = volume * 0.7;
+            hurtSound.volume = volume * 0.7;
+            levelCompleteSound.volume = volume * 0.8;
+            gameOverSound.volume = volume * 0.8;
+        }
+        
+        function playSound(sound) {
+            if (sound) {
+                sound.currentTime = 0;
+                sound.play().catch(e => console.log('Audio play failed:', e));
+            }
+        }
+
+        // 物理常量
+        const GRAVITY = 0.6;
+        const FRICTION = 0.8;
+        const JUMP_FORCE = -12;
+        const MOVE_SPEED = 5;
+        const MAX_FALL_SPEED = 15;
+
+        // 相机
+        let camera = { x: 0, y: 0 };
+
+        // 玩家对象
+        const player = {
+            x: 100,
+            y: 100,
+            width: 20,
+            height: 50,
+            vx: 0,
+            vy: 0,
+            isGrounded: false,
+            jumpsLeft: 2,
+            color: '#fff',
+            scarfColor: '#e74c3c',
+            state: 'idle', // idle, run, jump, fall, attack, hurt
+            facingRight: true,
+            animFrame: 0,
+            health: 5,
+            maxHealth: 5,
+            attackPower: 25,
+            shield: 0,
+            maxShield: 100,
+            isInvincible: false,
+            invincibleTimer: 0,
+            isAttacking: false,
+            attackTimer: 0,
+            respawnPoint: { x: 100, y: 100 }
+        };
+
+        // 关卡数据
+        let platforms = [];
+        let traps = [];
+        let enemies = [];
+        let items = [];
+        let boxes = [];
+        let checkpoints = [];
+        let goal = null;
+
+        // 控制状态
+        const keys = { left: false, right: false, up: false, attack: false };
+        let touchStartX = null;
+        let touchCurrentX = null;
+        let isTouchingLeftHalf = false;
+        
+        // 摇杆状态
+        let isJoystickActive = false;
+        let joystickStartX = 0;
+        let joystickStartY = 0;
+        let joystickMaxDistance = 30;
+
+        function updateHealthUI() {
+            const hearts = healthDisplay.children;
+            for (let i = 0; i < 5; i++) {
+                hearts[i].className = i < player.health ? 'heart' : 'heart empty';
+            }
+        }
+
+        function initLevel(levelNum) {
+            platforms = [];
+            traps = [];
+            enemies = [];
+            items = [];
+            boxes = [];
+            checkpoints = [];
+            goal = null;
+            camera.x = 0;
+            
+            // 重置第十关状态变量
+            if (levelNum === 10) {
+                finalBossSpawned = false;
+                finalBossDefeated = false;
+            }
+            
+            // 根据难度调整参数
+            let enemyHealth = 50;
+            let enemyDamage = 5;
+            let playerStartingHealth = 3;
+            let enemyCountMultiplier = 1;
+            let levelLengthMultiplier = 1;
+            let trapCountMultiplier = 1;
+            
+            switch(settings.difficulty) {
+                  case 'easy':
+                      enemyHealth = 30;
+                      enemyDamage = 3;
+                      playerStartingHealth = 5;
+                      enemyCountMultiplier = 0.5;
+                      levelLengthMultiplier = 0.8;
+                      trapCountMultiplier = 0.5;
+                      break;
+                  case 'normal':
+                      enemyHealth = 50;
+                      enemyDamage = 5;
+                      playerStartingHealth = 5;
+                      enemyCountMultiplier = 1;
+                      levelLengthMultiplier = 1;
+                      trapCountMultiplier = 1;
+                      break;
+                  case 'hard':
+                      enemyHealth = 70;
+                      enemyDamage = 7;
+                      playerStartingHealth = 5;
+                      enemyCountMultiplier = 1.5;
+                      levelLengthMultiplier = 1.2;
+                      trapCountMultiplier = 1.5;
+                      break;
+              }
+            
+            // 关卡特定元素
+            switch(levelNum) {
+                case 1: // 教学关：跳跃
+                    platforms.push({ x: 0, y: height - 50, w: 250, h: 50 });
+                    // 降低跳台高度，确保二段跳可以到达
+                    platforms.push({ x: 350, y: height - 100, w: 150, h: 20 });
+                    platforms.push({ x: 600, y: height - 150, w: 150, h: 20 });
+                    platforms.push({ x: 850, y: height - 100, w: 150, h: 20 });
+                    platforms.push({ x: 1050, y: height - 150, w: 150, h: 20 });
+                    platforms.push({ x: 1250, y: height - 50, w: 200, h: 50 });
+                    goal = { x: 1350, y: height - 150, w: 60, h: 100 };
+                    // 添加道具
+                    items.push({ x: 450, y: height - 150, w: 20, h: 20, type: 'health' });
+                    // 添加箱子
+                    boxes.push({ x: 200, y: height - 100, w: 40, h: 40, health: 100, maxHealth: 100 });
+                    // 添加彩蛋：隐藏的攻击道具
+                    items.push({ x: 700, y: height - 200, w: 20, h: 20, type: 'attack' });
+                    // 添加旗子
+                    checkpoints.push({ x: 650, y: height - 200, w: 30, h: 50, activated: false });
+                    break;
+                case 2: // 教学关：陷阱
+                    platforms.push({ x: 0, y: height - 50, w: 350, h: 50 });
+                    // 添加中间平台，降低二段跳难度
+                    platforms.push({ x: 550, y: height - 100, w: 100, h: 20 });
+                    traps.push({ x: 350, y: height - 70, w: 500, h: 20, type: 'spikes' });
+                    platforms.push({ x: 850, y: height - 50, w: 300, h: 50 });
+                    goal = { x: 1000, y: height - 150, w: 60, h: 100 };
+                    // 添加道具
+                    items.push({ x: 600, y: height - 150, w: 20, h: 20, type: 'attack' });
+                    // 添加箱子
+                    boxes.push({ x: 150, y: height - 100, w: 40, h: 40, health: 100, maxHealth: 100 });
+                    // 添加旗子
+                    checkpoints.push({ x: 550, y: height - 150, w: 30, h: 50, activated: false });
+                    break;
+                case 3: // 教学关：怪物
+                    platforms.push({ x: 0, y: height - 50, w: 1200, h: 50 });
+                    for (let i = 0; i < Math.ceil(2 * enemyCountMultiplier); i++) {
+                        const enemyTypes = ['frog', 'snake', 'monkey'];
+                        const randomType = enemyTypes[Math.floor(Math.random() * enemyTypes.length)];
+                        const x = 300 + i * 300;
+                        enemies.push({ x: x, y: height - 100, w: 30, h: 50, vx: 1.5, startX: x - 50, endX: x + 50, type: randomType, health: enemyHealth, maxHealth: enemyHealth, damage: enemyDamage });
+                    }
+                    goal = { x: 1100, y: height - 150, w: 60, h: 100 };
+                    // 添加道具
+                    items.push({ x: 300, y: height - 100, w: 20, h: 20, type: 'health' });
+                    items.push({ x: 700, y: height - 100, w: 20, h: 20, type: 'shield' });
+                    // 添加箱子
+                    boxes.push({ x: 200, y: height - 100, w: 40, h: 40, health: 100, maxHealth: 100 });
+                    boxes.push({ x: 900, y: height - 100, w: 40, h: 40, health: 100, maxHealth: 100 });
+                    // 添加旗子
+                    checkpoints.push({ x: 600, y: height - 100, w: 30, h: 50, activated: false });
+                    break;
+                case 4: // 综合：跳跃 + 陷阱
+                    platforms.push({ x: 0, y: height - 50, w: 200, h: 50 });
+                    platforms.push({ x: 300, y: height - 150, w: 100, h: 20 });
+                    platforms.push({ x: 550, y: height - 250, w: 100, h: 20 });
+                    platforms.push({ x: 750, y: height - 50, w: 200, h: 50 });
+                    for (let i = 0; i < Math.ceil(2 * trapCountMultiplier); i++) {
+                        traps.push({ x: 200 + i * 200, y: height - 70, w: 150, h: 20, type: 'spikes' });
+                    }
+                    goal = { x: 800, y: height - 150, w: 60, h: 100 };
+                    // 添加道具
+                    items.push({ x: 450, y: height - 200, w: 20, h: 20, type: 'attack' });
+                    items.push({ x: 650, y: height - 300, w: 20, h: 20, type: 'health' });
+                    // 添加箱子
+                    boxes.push({ x: 150, y: height - 100, w: 40, h: 40, health: 100, maxHealth: 100 });
+                    // 添加旗子
+                    checkpoints.push({ x: 550, y: height - 300, w: 30, h: 50, activated: false });
+                    break;
+                case 5: // 综合：跳跃 + 怪物
+                    platforms.push({ x: 0, y: height - 50, w: 300, h: 50 });
+                    platforms.push({ x: 400, y: height - 150, w: 150, h: 20 });
+                    platforms.push({ x: 700, y: height - 250, w: 150, h: 20 });
+                    platforms.push({ x: 1000, y: height - 50, w: 200, h: 50 });
+                    for (let i = 0; i < Math.ceil(3 * enemyCountMultiplier); i++) {
+                        const enemyTypes = ['frog', 'snake', 'monkey'];
+                        const randomType = enemyTypes[Math.floor(Math.random() * enemyTypes.length)];
+                        const x = 450 + i * 250;
+                        const y = height - 200 - i * 100;
+                        enemies.push({ x: x, y: y, w: 30, h: 50, vx: 2, startX: x - 50, endX: x + 50, type: randomType, health: enemyHealth, maxHealth: enemyHealth, damage: enemyDamage });
+                    }
+                    goal = { x: 1100, y: height - 150, w: 60, h: 100 };
+                    // 添加道具
+                    items.push({ x: 500, y: height - 200, w: 20, h: 20, type: 'health' });
+                    items.push({ x: 800, y: height - 300, w: 20, h: 20, type: 'attack' });
+                    items.push({ x: 650, y: height - 200, w: 20, h: 20, type: 'shield' });
+                    // 添加箱子
+                    boxes.push({ x: 200, y: height - 100, w: 40, h: 40, health: 100, maxHealth: 100 });
+                    boxes.push({ x: 800, y: height - 100, w: 40, h: 40, health: 100, maxHealth: 100 });
+                    // 添加旗子
+                    checkpoints.push({ x: 700, y: height - 300, w: 30, h: 50, activated: false });
+                    break;
+                case 6: // 进阶：多个平台 + 怪物
+                    platforms.push({ x: 0, y: height - 50, w: 200, h: 50 });
+                    let currentX = 200;
+                    const platformCount = Math.floor(12 * levelLengthMultiplier); // 增加平台数量
+                    let midPointX = 0;
+                    let midPointY = 0;
+                    for(let i=0; i < platformCount; i++) {
+                        const gap = 100 + Math.random() * 50;
+                        currentX += gap;
+                        const platWidth = 80 + Math.random() * 50;
+                        // 控制平台高度，确保第一个跳台可以通过二段跳到达
+                        let platY;
+                        if (i === 0) {
+                            // 第一个平台降低高度
+                            platY = height - 100 - Math.random() * 50;
+                        } else {
+                            // 其他平台可以有不同高度
+                            platY = height - 100 - Math.random() * 150;
+                        }
+                        platforms.push({x: currentX, y: platY, w: platWidth, h: 20});
+                        // 记录中点位置
+                        if (i === Math.floor(platformCount / 2)) {
+                            midPointX = currentX + platWidth / 2;
+                            midPointY = platY;
+                        }
+                        // 增加敌人数量
+                        if (Math.random() < enemyCountMultiplier * 0.8) {
+                            const enemyTypes = ['frog', 'snake', 'monkey'];
+                            const randomType = enemyTypes[Math.floor(Math.random() * enemyTypes.length)];
+                             enemies.push({ x: currentX, y: platY - 60, w: 30, h: 50, vx: 1, startX: currentX, endX: currentX + platWidth - 30, type: randomType, health: enemyHealth * 2, maxHealth: enemyHealth * 2, damage: enemyDamage });
+                        }
+                        // 增加道具数量
+                        if (Math.random() < 0.7) {
+                            const itemType = Math.random() < 0.3 ? 'health' : Math.random() < 0.6 ? 'attack' : 'shield';
+                            items.push({ x: currentX + platWidth / 2 - 10, y: platY - 30, w: 20, h: 20, type: itemType });
+                        }
+                        // 增加箱子数量
+                        if (Math.random() < 0.5) {
+                            boxes.push({ x: currentX + platWidth / 2 - 20, y: platY - 50, w: 40, h: 40, health: 150, maxHealth: 150 });
+                        }
+                        currentX += platWidth;
+                    }
+                    if (Math.random() < trapCountMultiplier) {
+                        traps.push({x: 200, y: height-70, w: 300, h: 20, type: 'spikes'});
+                    }
+                    platforms.push({x: currentX + 100, y: height - 50, w: 200, h: 50});
+                    goal = { x: currentX + 200, y: height - 150, w: 60, h: 100 };
+                    // 添加旗子，位置在关卡二分之一左右，并且位于平台上
+                    checkpoints.push({ x: midPointX, y: midPointY - 50, w: 30, h: 50, activated: false });
+                    break;
+                case 7: // 进阶：高平台 + 陷阱
+                    // 重新设计：主要挑战玩家的跳跃能力和陷阱躲避能力
+                    platforms.push({ x: 0, y: height - 50, w: 200, h: 50 });
+                    let currentX7 = 200;
+                    let midPointX7 = 0;
+                    let midPointY7 = 0;
+                    const platformCount7 = Math.max(10, Math.floor(15 * levelLengthMultiplier)); // 确保至少有10个平台
+                    for(let i=0; i < platformCount7; i++) {
+                        const gap = 100 + Math.random() * 100;
+                        currentX7 += gap;
+                        const platWidth = 80 + Math.random() * 100;
+                        // 控制平台高度，确保第一个跳台可以通过二段跳到达
+                        let platY;
+                        if (i === 0) {
+                            // 第一个平台降低高度
+                            platY = height - 100 - Math.random() * 50;
+                        } else {
+                            // 其他平台可以有不同高度
+                            platY = height - 80 - Math.random() * 220;
+                        }
+                        platforms.push({x: currentX7, y: platY, w: platWidth, h: 20});
+                        // 记录中点位置
+                        if (i === Math.floor(platformCount7 / 2)) {
+                            midPointX7 = currentX7 + platWidth / 2;
+                            midPointY7 = platY;
+                        }
+                        // 增加敌人数量，提高生成几率
+                        if (Math.random() < enemyCountMultiplier * 1.2) {
+                            const enemyTypes = ['frog', 'snake', 'monkey'];
+                            const randomType = enemyTypes[Math.floor(Math.random() * enemyTypes.length)];
+                            enemies.push({ x: currentX7, y: platY - 60, w: 30, h: 50, vx: 1.5, startX: currentX7, endX: currentX7 + platWidth - 30, type: randomType, health: enemyHealth * 2, maxHealth: enemyHealth * 2, damage: enemyDamage });
+                        }
+                        // 增加陷阱，提高生成几率
+                        if (Math.random() < trapCountMultiplier * 1.0) {
+                            traps.push({x: currentX7 - 50, y: platY + 25, w: platWidth + 100, h: 20, type: 'spikes'});
+                        }
+                        // 增加道具数量，提高生成几率
+                        if (Math.random() < 1.0) {
+                            const itemType = Math.random() < 0.4 ? 'health' : Math.random() < 0.7 ? 'attack' : 'shield';
+                            items.push({ x: currentX7 + platWidth / 2 - 10, y: platY - 30, w: 20, h: 20, type: itemType });
+                        }
+                        // 增加箱子数量
+                        if (Math.random() < 0.7) {
+                            boxes.push({ x: currentX7 + platWidth / 2 - 20, y: platY - 50, w: 40, h: 40, health: 150, maxHealth: 150 });
+                        }
+                        currentX7 += platWidth;
+                    }
+                    platforms.push({x: currentX7 + 100, y: height - 50, w: 200, h: 50});
+                    goal = { x: currentX7 + 200, y: height - 150, w: 60, h: 100 };
+                    // 添加旗子，位置在关卡二分之一左右，并且位于平台上
+                    checkpoints.push({ x: midPointX7, y: midPointY7 - 50, w: 30, h: 50, activated: false });
+                    break;
+                case 8: // 进阶：密集怪物
+                    // 重新设计：主要挑战玩家的战斗能力
+                    platforms.push({ x: 0, y: height - 50, w: 200, h: 50 });
+                    let currentX8 = 200;
+                    let midPointX8 = 0;
+                    let midPointY8 = 0;
+                    const platformCount8 = Math.max(8, Math.floor(8 * levelLengthMultiplier)); // 确保至少有8个平台
+                    for(let i=0; i < platformCount8; i++) {
+                        const gap = 150 + Math.random() * 50;
+                        currentX8 += gap;
+                        const platWidth = 150 + Math.random() * 100;
+                        // 控制平台高度，确保第一个跳台可以通过二段跳到达
+                        let platY;
+                        if (i === 0) {
+                            // 第一个平台降低高度
+                            platY = height - 100 - Math.random() * 30;
+                        } else {
+                            // 其他平台可以有不同高度
+                            platY = height - 100 - Math.random() * 100;
+                        }
+                        platforms.push({x: currentX8, y: platY, w: platWidth, h: 20});
+                        // 记录中点位置
+                        if (i === Math.floor(platformCount8 / 2)) {
+                            midPointX8 = currentX8 + platWidth / 2;
+                            midPointY8 = platY;
+                        }
+                        // 增加密集敌人
+                        for (let j = 0; j < Math.ceil(3 * enemyCountMultiplier); j++) {
+                            const enemyTypes = ['frog', 'snake', 'monkey'];
+                            const randomType = enemyTypes[Math.floor(Math.random() * enemyTypes.length)];
+                            const enemyX = currentX8 + j * (platWidth / Math.ceil(3 * enemyCountMultiplier));
+                            enemies.push({ x: enemyX, y: platY - 60, w: 30, h: 50, vx: 1, startX: currentX8, endX: currentX8 + platWidth - 30, type: randomType, health: enemyHealth * 1.5, maxHealth: enemyHealth * 1.5, damage: enemyDamage });
+                        }
+                        // 增加道具数量
+                        if (Math.random() < 0.9) {
+                            const itemType = Math.random() < 0.4 ? 'health' : Math.random() < 0.7 ? 'attack' : 'shield';
+                            items.push({ x: currentX8 + platWidth / 2 - 10, y: platY - 30, w: 20, h: 20, type: itemType });
+                        }
+                        // 增加箱子数量
+                        if (Math.random() < 0.7) {
+                            boxes.push({ x: currentX8 + platWidth / 2 - 20, y: platY - 50, w: 40, h: 40, health: 150, maxHealth: 150 });
+                        }
+                        currentX8 += platWidth;
+                    }
+                    platforms.push({x: currentX8 + 100, y: height - 50, w: 200, h: 50});
+                    goal = { x: currentX8 + 200, y: height - 150, w: 60, h: 100 };
+                    // 添加旗子，位置在关卡二分之一左右，并且位于平台上
+                    checkpoints.push({ x: midPointX8, y: midPointY8 - 50, w: 30, h: 50, activated: false });
+                    break;
+                case 9: // 最终挑战：综合
+                    // 重新设计：综合之前所有的挑战
+                    platforms.push({ x: 0, y: height - 50, w: 200, h: 50 });
+                    let currentX9 = 200;
+                    let midPointX9 = 0;
+                    let midPointY9 = 0;
+                    const platformCount9 = Math.max(12, Math.floor(12 * levelLengthMultiplier)); // 确保至少有12个平台
+                    for(let i=0; i < platformCount9; i++) {
+                        const gap = 100 + Math.random() * 100;
+                        currentX9 += gap;
+                        const platWidth = 80 + Math.random() * 100;
+                        // 控制平台高度，确保第一个跳台可以通过二段跳到达
+                        let platY;
+                        if (i === 0) {
+                            // 第一个平台降低高度
+                            platY = height - 100 - Math.random() * 50;
+                        } else {
+                            // 其他平台可以有不同高度
+                            platY = height - 100 - Math.random() * 200;
+                        }
+                        platforms.push({x: currentX9, y: platY, w: platWidth, h: 20});
+                        // 记录中点位置
+                        if (i === Math.floor(platformCount9 / 2)) {
+                            midPointX9 = currentX9 + platWidth / 2;
+                            midPointY9 = platY;
+                        }
+                        // 增加敌人数量
+                        if (Math.random() < enemyCountMultiplier * 1.2) {
+                            const enemyTypes = ['frog', 'snake', 'monkey'];
+                            const randomType = enemyTypes[Math.floor(Math.random() * enemyTypes.length)];
+                            enemies.push({ x: currentX9, y: platY - 60, w: 30, h: 50, vx: 1.5, startX: currentX9, endX: currentX9 + platWidth - 30, type: randomType, health: enemyHealth * 2, maxHealth: enemyHealth * 2, damage: enemyDamage });
+                        }
+                        // 增加陷阱
+                        if (Math.random() < trapCountMultiplier * 0.9) {
+                            traps.push({x: currentX9 - 30, y: platY + 25, w: platWidth + 60, h: 20, type: 'spikes'});
+                        }
+                        // 增加道具数量
+                        if (Math.random() < 0.9) {
+                            const itemType = Math.random() < 0.3 ? 'health' : Math.random() < 0.6 ? 'attack' : 'shield';
+                            items.push({ x: currentX9 + platWidth / 2 - 10, y: platY - 30, w: 20, h: 20, type: itemType });
+                        }
+                        // 增加箱子数量
+                        if (Math.random() < 0.6) {
+                            boxes.push({ x: currentX9 + platWidth / 2 - 20, y: platY - 50, w: 40, h: 40, health: 150, maxHealth: 150 });
+                        }
+                        currentX9 += platWidth;
+                    }
+                    platforms.push({x: currentX9 + 100, y: height - 50, w: 200, h: 50});
+                    goal = { x: currentX9 + 200, y: height - 150, w: 60, h: 100 };
+                    // 添加旗子，位置在关卡二分之一左右，并且位于平台上
+                    checkpoints.push({ x: midPointX9, y: midPointY9 - 50, w: 30, h: 50, activated: false });
+                    break;
+                case 10: // Boss 战
+                    // 重新设计：最终的Boss战
+                    platforms.push({ x: 0, y: height - 50, w: width, h: 50 });
+                    // 添加中等boss
+                    enemies.push({ x: width / 3, y: height - 200, w: 80, h: 120, vx: 2.5, startX: 200, endX: width - 300, type: 'boss', health: 500 * levelLengthMultiplier, maxHealth: 500 * levelLengthMultiplier, damage: enemyDamage * 2 });
+                    // 初始时不添加最终boss，中等boss被击败后再添加
+                    // 最终boss将在中等boss被击败后从屏幕上方掉下来
+                    // 添加普通敌人作为小弟
+                    for (let i = 0; i < Math.ceil(4 * enemyCountMultiplier); i++) {
+                        const enemyTypes = ['frog', 'snake', 'monkey'];
+                        const randomType = enemyTypes[Math.floor(Math.random() * enemyTypes.length)];
+                        const x = 150 + i * 250;
+                        enemies.push({ x: x, y: height - 100, w: 30, h: 50, vx: 1.5, startX: x - 50, endX: x + 50, type: randomType, health: enemyHealth, maxHealth: enemyHealth, damage: enemyDamage });
+                    }
+                    // 初始时不设置goal，击败最终boss后再设置
+                    goal = null;
+                    // 添加道具
+                    items.push({ x: 200, y: height - 100, w: 20, h: 20, type: 'health' });
+                    items.push({ x: width - 250, y: height - 100, w: 20, h: 20, type: 'attack' });
+                    items.push({ x: width / 2, y: height - 100, w: 20, h: 20, type: 'shield' });
+                    items.push({ x: width / 4, y: height - 100, w: 20, h: 20, type: 'health' });
+                    items.push({ x: width * 3 / 4, y: height - 100, w: 20, h: 20, type: 'attack' });
+                    // 添加箱子
+                    boxes.push({ x: 100, y: height - 100, w: 40, h: 40, health: 200, maxHealth: 200 });
+                    boxes.push({ x: width - 150, y: height - 100, w: 40, h: 40, health: 200, maxHealth: 200 });
+                    boxes.push({ x: width / 2 - 20, y: height - 100, w: 40, h: 40, health: 200, maxHealth: 200 });
+                    // 添加旗子，位置在战斗区域的中间
+                    checkpoints.push({ x: width / 2, y: height - 100, w: 30, h: 50, activated: false });
+                    break;
+            }
+
+            player.x = 100;
+            player.y = height - 150;
+            player.lastSafeX = player.x;
+            player.lastSafeY = player.y;
+            // 重置复活点为起点位置
+            player.respawnPoint = { x: player.x, y: player.y };
+            player.vx = 0;
+            player.vy = 0;
+            player.health = playerStartingHealth;
+            player.maxHealth = playerStartingHealth;
+            player.attackPower = 25;
+            player.shield = 0;
+            player.isInvincible = false;
+            player.isAttacking = false;
+            player.state = 'idle';
+            updateHealthUI();
+            if (attackPowerDisplay) {
+                attackPowerDisplay.innerText = player.attackPower;
+            }
+            if (shieldValueDisplay) {
+                shieldValueDisplay.innerText = player.shield;
+            }
+
+            camera.x = player.x - width / 4;
+            camera.y = 0;
+        }
+
+        function startGame() {
+            resize();
+            gameState = 'playing';
+            startScreen.style.display = 'none';
+            gameOverScreen.style.display = 'none';
+            levelCompleteScreen.style.display = 'none';
+            uiLayer.style.display = 'flex';
+            attackBtn.style.display = 'flex';
+            hintLeft.style.display = 'block';
+            hintRight.style.display = 'block';
+            
+            // 检测是否为移动设备，显示或隐藏手机端控制界面
+            const isMobile = window.innerWidth < 768;
+            if (isMobile && mobileControls) {
+                mobileControls.style.display = 'block';
+            } else if (mobileControls) {
+                mobileControls.style.display = 'none';
+            }
+            
+            document.getElementById('level-display').innerText = currentLevel;
+            
+            initLevel(currentLevel);
+            
+            // 播放背景音乐
+            bgm.loop = true;
+            bgm.play().catch(e => console.log('BGM play failed:', e));
+            
+            if (!animationFrameId) animationFrameId = requestAnimationFrame(gameLoop);
+        }
+
+        function resize() {
+            // 检测是否为移动设备
+            const isMobile = window.innerWidth < 768;
+            
+            if (isMobile) {
+                // 手机端：交换宽高以适应横屏
+                width = window.innerHeight;
+                height = window.innerWidth;
+            } else {
+                // 桌面端：正常宽高
+                width = window.innerWidth;
+                height = window.innerHeight;
+            }
+            
+            canvas.width = width;
+            canvas.height = height;
+            
+            if (gameState === 'playing') {
+                initLevel(currentLevel);
+            }
+        }
+
+        function gameLoop() {
+            if (gameState !== 'playing') {
+                animationFrameId = null;
+                return;
+            }
+            update();
+            draw();
+            animationFrameId = requestAnimationFrame(gameLoop);
+        }
+
+        function update() {
+            // 1. 处理输入
+            if (!player.isAttacking) {
+                if (keys.left) {
+                    player.vx = -MOVE_SPEED;
+                    player.facingRight = false;
+                    if (player.isGrounded) player.state = 'run';
+                } else if (keys.right) {
+                    player.vx = MOVE_SPEED;
+                    player.facingRight = true;
+                    if (player.isGrounded) player.state = 'run';
+                } else {
+                    player.vx *= FRICTION;
+                    if (Math.abs(player.vx) < 0.5) player.vx = 0;
+                    if (player.isGrounded) player.state = 'idle';
+                }
+            }
+
+            // 攻击逻辑
+            if (keys.attack && !player.isAttacking) {
+                player.isAttacking = true;
+                player.attackTimer = 20; // 攻击持续帧数
+                player.attackProgress = 0; // 攻击进度
+                // 攻击方向：向右移动向右攻击，向左移动向左攻击
+                player.attackDirection = player.facingRight ? 1 : -1;
+                player.state = 'attack';
+                player.vx *= 0.1; // 攻击时减速，而不是完全停止
+                playSound(attackSound);
+                keys.attack = false; // 每次点击只攻击一次
+            }
+
+            if (player.isAttacking) {
+                player.attackTimer--;
+                player.attackProgress = 1 - (player.attackTimer / 20);
+                if (player.attackTimer <= 0) {
+                    player.isAttacking = false;
+                }
+            }
+
+            // 无敌时间逻辑
+            if (player.isInvincible) {
+                player.invincibleTimer--;
+                if (player.invincibleTimer <= 0) {
+                    player.isInvincible = false;
+                    if (player.state === 'hurt') player.state = 'idle';
+                }
+            }
+
+            // 2. 应用重力
+            player.vy += GRAVITY;
+            if (player.vy > MAX_FALL_SPEED) player.vy = MAX_FALL_SPEED;
+            
+            if (!player.isGrounded && !player.isAttacking) {
+                player.state = player.vy < 0 ? 'jump' : 'fall';
+            }
+
+            // 3. 移动与碰撞检测 (X轴)
+            player.x += player.vx;
+            checkPlatformCollisions('x');
+
+            // 4. 移动与碰撞检测 (Y轴)
+            player.y += player.vy;
+            player.isGrounded = false;
+            checkPlatformCollisions('y');
+
+            // 5. 敌人逻辑与碰撞
+            for (let i = enemies.length - 1; i >= 0; i--) {
+                let enemy = enemies[i];
+                
+                // 添加敌人动画帧
+                if (!enemy.animFrame) enemy.animFrame = 0;
+                enemy.animFrame += 0.1;
+                
+                // 处理最终boss下落
+                if (enemy.type === 'finalboss' && enemy.falling) {
+                    enemy.vy += 2; // 下落速度
+                    enemy.y += enemy.vy;
+                    // 当boss接触地面时停止下落
+                    if (enemy.y + enemy.h >= height - 50) {
+                        enemy.y = height - 50 - enemy.h;
+                        enemy.falling = false;
+                        enemy.vy = 0;
+                    }
+                } else {
+                    enemy.x += enemy.vx;
+                    if (enemy.x > enemy.endX || enemy.x < enemy.startX) {
+                        enemy.vx *= -1;
+                    }
+                }
+
+                // 玩家攻击判定 - 金箍棒直线攻击
+                if (player.isAttacking) {
+                    const attackProgress = player.attackProgress;
+                    const attackRange = 180; // 三个身位的距离
+                    const playerCenterX = player.x + player.width/2;
+                    const playerCenterY = player.y + player.height/2;
+                    
+                    // 计算金箍棒的位置（直线攻击）
+                    const distance = attackRange * Math.min(attackProgress * 2, 1) * (attackProgress < 0.5 ? 1 : 2 - attackProgress * 2);
+                    
+                    // 攻击判定 - 修正攻击框位置
+                    let attackBox;
+                    if (player.attackDirection === 1) { // 向右攻击
+                        attackBox = {
+                            x: playerCenterX,
+                            y: playerCenterY - 10,
+                            width: distance,
+                            height: 20
+                        };
+                    } else { // 向左攻击
+                        attackBox = {
+                            x: playerCenterX - distance,
+                            y: playerCenterY - 10,
+                            width: distance,
+                            height: 20
+                        };
+                    }
+                    
+                    // 确保attackBox和enemy都有有效的属性
+                    if (attackBox && enemy && attackBox.x !== undefined && attackBox.y !== undefined && attackBox.width !== undefined && attackBox.height !== undefined && enemy.x !== undefined && enemy.y !== undefined && enemy.w !== undefined && enemy.h !== undefined) {
+                        if (checkRectCollision(attackBox, enemy)) {
+                            enemy.health -= player.attackPower; // 使用玩家攻击力
+                        }
+                    }
+                }
+
+                // 敌人伤害判定
+                if (!player.isInvincible && checkRectCollision(player, enemy)) {
+                    takeDamage(1); // 改为掉一颗心（1点生命值）
+                }
+            }
+
+            // 6. 陷阱检测
+            for (let trap of traps) {
+                if (!player.isInvincible && checkRectCollision(player, trap)) {
+                    takeDamage(1, true); // 改为掉一颗心（1点生命值），并复活到最近的安全点位
+                    // 移除return，确保游戏循环继续执行
+                }
+            }
+
+            // 7. 掉落死亡
+            if (player.y > height + 200) {
+                takeDamage(1, true); // 改为掉一颗心（1点生命值），并复活到最近的安全点位
+                // 移除return，确保游戏循环继续执行
+            }
+
+            // 8. 道具检测
+            for (let i = items.length - 1; i >= 0; i--) {
+                let item = items[i];
+                if (checkRectCollision(player, item)) {
+                    // 处理道具效果
+                    if (item.type === 'health') {
+                        player.health = Math.min(player.health + 1, player.maxHealth);
+                        updateHealthUI();
+                    } else if (item.type === 'attack') {
+                        player.attackPower += 10;
+                        if (attackPowerDisplay) {
+                            attackPowerDisplay.innerText = player.attackPower;
+                        }
+                    } else if (item.type === 'shield') {
+                        player.shield = Math.min(player.shield + 50, player.maxShield);
+                        if (shieldValueDisplay) {
+                            shieldValueDisplay.innerText = player.shield;
+                        }
+                    }
+                    // 移除道具
+                    items.splice(i, 1);
+                    // 播放音效
+                    playSound(jumpSound); // 暂时使用跳跃音效
+                }
+            }
+
+            // 9. 旗子碰撞检测
+            for (let i = 0; i < checkpoints.length; i++) {
+                let checkpoint = checkpoints[i];
+                if (!checkpoint.activated && checkRectCollision(player, checkpoint)) {
+                    checkpoint.activated = true;
+                    player.respawnPoint = { x: checkpoint.x, y: checkpoint.y };
+                }
+            }
+
+            // 9. 箱子攻击检测 - 金箍棒直线攻击
+            if (player.isAttacking) {
+                const attackProgress = player.attackProgress;
+                const attackRange = 180;
+                const playerCenterX = player.x + player.width/2;
+                const playerCenterY = player.y + player.height/2;
+                
+                // 计算金箍棒的位置（直线攻击）
+                const distance = attackRange * Math.min(attackProgress * 2, 1) * (attackProgress < 0.5 ? 1 : 2 - attackProgress * 2);
+                
+                // 攻击判定 - 修正攻击框位置
+                let attackBox;
+                if (player.attackDirection === 1) { // 向右攻击
+                    attackBox = {
+                        x: playerCenterX,
+                        y: playerCenterY - 10,
+                        width: distance,
+                        height: 20
+                    };
+                } else { // 向左攻击
+                    attackBox = {
+                        x: playerCenterX - distance,
+                        y: playerCenterY - 10,
+                        width: distance,
+                        height: 20
+                    };
+                }
+                
+                for (let i = boxes.length - 1; i >= 0; i--) {
+                    let box = boxes[i];
+                    if (checkRectCollision(attackBox, box)) {
+                        box.health -= player.attackPower;
+                        if (box.health <= 0) {
+                            // 箱子被破坏，掉落护盾道具
+                            items.push({ x: box.x, y: box.y - 30, w: 20, h: 20, type: 'shield' });
+                            boxes.splice(i, 1);
+                        }
+                    }
+                }
+            }
+
+            // 10. 第十关随机生成小怪（限制数量，优化性能）
+            if (currentLevel === 10 && Math.random() < 0.005 && enemies.length < 8) { // 0.5%的概率生成小怪，最多8个
+                const enemyTypes = ['frog', 'snake', 'monkey'];
+                const randomType = enemyTypes[Math.floor(Math.random() * enemyTypes.length)];
+                const randomX = 200 + Math.random() * (width - 400);
+                // 使用默认值70作为敌人生命值，避免引用未定义的变量
+                enemies.push({ x: randomX, y: height - 100, w: 30, h: 50, vx: 1.5, startX: randomX - 50, endX: randomX + 50, type: randomType, health: 70, maxHealth: 70, damage: 7 });
+            }
+            
+            // 11. 敌人死亡时随机掉落护盾
+            let mediumBossDefeated = true;
+            let currentFinalBossDefeated = true;
+            
+            for (let i = enemies.length - 1; i >= 0; i--) {
+                let enemy = enemies[i];
+                if (enemy.health <= 0) {
+                    // 敌人死亡，随机掉落护盾
+                    if (Math.random() < 0.5) { // 50%的概率掉落护盾
+                        items.push({ x: enemy.x, y: enemy.y - 30, w: 20, h: 20, type: 'shield' });
+                    }
+                    
+                    // 如果是最终boss被击败，标记全局变量
+                    if (enemy.type === 'finalboss') {
+                        finalBossDefeated = true;
+                    }
+                    
+                    enemies.splice(i, 1);
+                } else if (enemy.type === 'finalboss') {
+                    // 最终boss还活着
+                    currentFinalBossDefeated = false;
+                    finalBossDefeated = false;
+                } else if (enemy.type === 'boss') {
+                    // 中等boss还活着
+                    mediumBossDefeated = false;
+                }
+            }
+            
+            // 12. 检测中等boss是否被击败，击败后添加最终boss
+            if (currentLevel === 10 && mediumBossDefeated && !finalBossSpawned) {
+                // 标记最终boss已生成
+                finalBossSpawned = true;
+                
+                // 添加最终boss，从屏幕上方掉落
+                enemies.push({ 
+                    x: 2 * width / 3, 
+                    y: -200, 
+                    w: 120, 
+                    h: 180, 
+                    vx: 2, 
+                    vy: 0, 
+                    startX: 300, 
+                    endX: width - 400, 
+                    type: 'finalboss', 
+                    health: 1000 * 1, // 使用默认值1，避免引用未定义的变量
+                    maxHealth: 1000 * 1, // 使用默认值1，避免引用未定义的变量
+                    damage: 15, // 使用默认值15，避免引用未定义的变量
+                    falling: true,
+                    fallEffect: true // 添加掉落特效标记
+                });
+            }
+            
+            // 13. 检测最终boss是否被击败
+            if (currentLevel === 10 && finalBossDefeated && !goal) {
+                // 击败最终boss后显示门，将门的大小放大三倍，位置向上调整
+                goal = { x: width - 240, y: height - 350, w: 180, h: 300 };
+            }
+
+            // 9. 终点检测
+            if (goal && checkRectCollision(player, goal)) {
+                levelComplete();
+                return;
+            }
+
+            // 9. 相机平滑跟随
+            const targetCamX = player.x - width / 3;
+            camera.x += (targetCamX - camera.x) * 0.1;
+            
+            // 10. 动画帧更新
+            player.animFrame += 0.25;
+        }
+
+        function takeDamage(amount, respawn = false) {
+            if (player.isInvincible) return;
+            
+            // 优先扣除护盾值
+            if (player.shield > 0) {
+                const shieldDamage = Math.min(amount, player.shield);
+                player.shield -= shieldDamage;
+                amount -= shieldDamage;
+                if (shieldValueDisplay) {
+                    shieldValueDisplay.innerText = player.shield;
+                }
+            }
+            
+            // 扣除生命值
+            if (amount > 0) {
+                player.health -= amount;
+                if (player.health < 0) player.health = 0;
+                updateHealthUI();
+                playSound(hurtSound);
+                
+                if (player.health <= 0) {
+                    die();
+                } else {
+                    player.isInvincible = true;
+                    player.invincibleTimer = 120; // 2秒无敌
+                    player.state = 'hurt';
+                    player.vy = 0; // 不被弹开
+                    player.vx = 0; // 不被弹开
+                    
+                    // 只有在respawn为true时才回到旗子的位置
+                    if (respawn) {
+                        player.x = player.respawnPoint.x;
+                        player.y = player.respawnPoint.y;
+                        player.lastSafeX = player.x;
+                        player.lastSafeY = player.y;
+                    }
+                }
+            }
+        }
+
+        function checkPlatformCollisions(axis) {
+            for (let p of platforms) {
+                const p_left = player.x, p_right = player.x + player.width;
+                const p_top = player.y, p_bottom = player.y + player.height;
+                const pl_left = p.x, pl_right = p.x + p.w;
+                const pl_top = p.y, pl_bottom = p.y + p.h;
+
+                if (p_right > pl_left && p_left < pl_right && p_bottom > pl_top && p_top < pl_bottom) {
+                    if (axis === 'y') {
+                        if (player.vy > 0 && p_bottom - player.vy <= pl_top) {
+                            player.y = p.y - player.height;
+                            player.vy = 0;
+                            player.isGrounded = true;
+                            player.jumpsLeft = 2;
+                            // 记录安全点
+                            player.lastSafeX = player.x;
+                            player.lastSafeY = player.y;
+                        } 
+                        else if (player.vy < 0 && p_top - player.vy >= pl_bottom) {
+                            player.y = p.y + p.h;
+                            player.vy = 0;
+                        }
+                    } else if (axis === 'x') {
+                        if (player.vx > 0 && p_right - player.vx <= pl_left) {
+                            player.x = p.x - player.width;
+                        } else if (player.vx < 0 && p_left - player.vx >= pl_right) {
+                            player.x = p.x + p.w;
+                        }
+                    }
+                }
+            }
+        }
+
+        function checkRectCollision(r1, r2) {
+            const r1Width = r1.width || r1.w;
+            const r1Height = r1.height || r1.h;
+            const r2Width = r2.width || r2.w;
+            const r2Height = r2.height || r2.h;
+            return r1.x < r2.x + r2Width &&
+                   r1.x + r1Width > r2.x &&
+                   r1.y < r2.y + r2Height &&
+                   r1.y + r1Height > r2.y;
+        }
+
+        function jump() {
+            if (player.jumpsLeft > 0 && player.state !== 'hurt') {
+                player.vy = JUMP_FORCE;
+                player.jumpsLeft--;
+                player.isGrounded = false;
+                playSound(jumpSound);
+            }
+        }
+
+        function die() {
+            gameState = 'gameover';
+            failLevelDisplay.innerText = currentLevel;
+            gameOverScreen.style.display = 'flex';
+            uiLayer.style.display = 'none';
+            attackBtn.style.display = 'none';
+            hintLeft.style.display = 'none';
+            hintRight.style.display = 'none';
+            playSound(gameOverSound);
+            bgm.pause();
+        }
+
+        function levelComplete() {
+            gameState = 'complete';
+            const healthPercent = player.health / player.maxHealth;
+            let stars = '★';
+            if (healthPercent > 0.66) stars = '★★★';
+            else if (healthPercent > 0.33) stars = '★★';
+            starDisplay.innerHTML = stars;
+
+            if (currentLevel >= MAX_LEVELS) {
+                nextLevelBtn.innerText = '查看制作人员';
+                levelCompleteScreen.querySelector('h1').innerText = '恭喜通关！';
+            } else {
+                nextLevelBtn.innerText = '下一关';
+                levelCompleteScreen.querySelector('h1').innerText = '关卡完成！';
+            }
+
+            levelCompleteScreen.style.display = 'flex';
+            uiLayer.style.display = 'none';
+            attackBtn.style.display = 'none';
+            hintLeft.style.display = 'none';
+            hintRight.style.display = 'none';
+            playSound(levelCompleteSound);
+        }
+
+        function draw() {
+            ctx.fillStyle = '#1a1a2e';
+            ctx.fillRect(0, 0, width, height);
+
+            ctx.save();
+            ctx.translate(-camera.x, -camera.y);
+
+            // 绘制平台
+            ctx.fillStyle = '#2c3e50';
+            for (let p of platforms) {
+                ctx.fillRect(p.x, p.y, p.w, p.h);
+                ctx.fillStyle = '#34495e';
+                ctx.fillRect(p.x, p.y, p.w, 4);
+                ctx.fillStyle = '#2c3e50';
+            }
+
+            // 绘制陷阱
+            ctx.fillStyle = '#e74c3c';
+            for (let t of traps) {
+                const spikeWidth = 10;
+                const numSpikes = t.w / spikeWidth;
+                for (let i = 0; i < numSpikes; i++) {
+                    ctx.beginPath();
+                    ctx.moveTo(t.x + i * spikeWidth, t.y + t.h);
+                    ctx.lineTo(t.x + i * spikeWidth + spikeWidth / 2, t.y);
+                    ctx.lineTo(t.x + (i + 1) * spikeWidth, t.y + t.h);
+                    ctx.fill();
+                }
+            }
+
+            // 绘制终点门
+            if (goal) {
+                // 白色漩涡效果
+                ctx.shadowBlur = 30;
+                ctx.shadowColor = 'rgba(255, 255, 255, 0.8)';
+                ctx.fillStyle = 'rgba(255, 255, 255, 0.1)';
+                for (let i = 0; i < 5; i++) {
+                    const radius = (goal.w / 2) * (1 - i * 0.2);
+                    const x = goal.x + goal.w / 2;
+                    const y = goal.y + goal.h / 2;
+                    ctx.beginPath();
+                    for (let angle = 0; angle < Math.PI * 2; angle += 0.1) {
+                        const r = radius + Math.sin(angle * 5 + Date.now() * 0.001) * 10;
+                        const px = x + Math.cos(angle) * r;
+                        const py = y + Math.sin(angle) * r;
+                        if (angle === 0) {
+                            ctx.moveTo(px, py);
+                        } else {
+                            ctx.lineTo(px, py);
+                        }
+                    }
+                    ctx.closePath();
+                    ctx.fill();
+                }
+                
+                // 门的主体
+                ctx.shadowBlur = 20;
+                ctx.shadowColor = '#2ecc71';
+                ctx.fillStyle = 'rgba(46, 204, 113, 0.5)';
+                ctx.fillRect(goal.x, goal.y, goal.w, goal.h);
+                // 门边框
+                ctx.strokeStyle = '#27ae60';
+                ctx.lineWidth = 4;
+                ctx.strokeRect(goal.x, goal.y, goal.w, goal.h);
+                // 门把手
+                ctx.fillStyle = '#f39c12';
+                ctx.beginPath();
+                ctx.arc(goal.x + goal.w - 20, goal.y + goal.h / 2, 8, 0, Math.PI * 2);
+                ctx.fill();
+                // 门纹理
+                ctx.strokeStyle = 'rgba(255, 255, 255, 0.3)';
+                ctx.lineWidth = 1;
+                ctx.beginPath();
+                ctx.moveTo(goal.x + goal.w / 2, goal.y);
+                ctx.lineTo(goal.x + goal.w / 2, goal.y + goal.h);
+                ctx.stroke();
+                for (let i = 1; i < 5; i++) {
+                    ctx.beginPath();
+                    ctx.moveTo(goal.x, goal.y + i * goal.h / 5);
+                    ctx.lineTo(goal.x + goal.w, goal.y + i * goal.h / 5);
+                    ctx.stroke();
+                }
+                ctx.shadowBlur = 0;
+            }
+
+            // 绘制道具
+            for (let item of items) {
+                if (item.type === 'health') {
+                    ctx.fillStyle = '#2ecc71'; // 绿色
+                    ctx.beginPath();
+                    ctx.arc(item.x + item.w / 2, item.y + item.h / 2, item.w / 2, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.fillStyle = '#fff';
+                    ctx.font = '12px Arial';
+                    ctx.textAlign = 'center';
+                    ctx.textBaseline = 'middle';
+                    ctx.fillText('+', item.x + item.w / 2, item.y + item.h / 2);
+                } else if (item.type === 'attack') {
+                    ctx.fillStyle = '#e67e22'; // 橙色
+                    ctx.beginPath();
+                    ctx.arc(item.x + item.w / 2, item.y + item.h / 2, item.w / 2, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.fillStyle = '#fff';
+                    ctx.font = '12px Arial';
+                    ctx.textAlign = 'center';
+                    ctx.textBaseline = 'middle';
+                    ctx.fillText('⚔', item.x + item.w / 2, item.y + item.h / 2);
+                } else if (item.type === 'shield') {
+                    ctx.fillStyle = '#3498db'; // 蓝色
+                    ctx.beginPath();
+                    ctx.arc(item.x + item.w / 2, item.y + item.h / 2, item.w / 2, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.fillStyle = '#fff';
+                    ctx.font = '12px Arial';
+                    ctx.textAlign = 'center';
+                    ctx.textBaseline = 'middle';
+                    ctx.fillText('🛡', item.x + item.w / 2, item.y + item.h / 2);
+                }
+            }
+
+            // 绘制旗子
+            for (let checkpoint of checkpoints) {
+                // 旗子杆
+                ctx.fillStyle = '#8B4513'; // 棕色
+                ctx.fillRect(checkpoint.x, checkpoint.y, 5, checkpoint.h);
+                // 旗子
+                ctx.fillStyle = checkpoint.activated ? '#2ecc71' : '#3498db'; // 激活后绿色，未激活蓝色
+                ctx.fillRect(checkpoint.x + 5, checkpoint.y, checkpoint.w - 5, checkpoint.h / 2);
+                // 旗子上的S
+                ctx.fillStyle = '#fff';
+                ctx.font = '14px Arial';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText('S', checkpoint.x + checkpoint.w / 2, checkpoint.y + checkpoint.h / 4);
+            }
+
+            // 绘制箱子
+            for (let box of boxes) {
+                // 箱子主体
+                ctx.fillStyle = '#8B4513'; // 棕色
+                ctx.fillRect(box.x, box.y, box.w, box.h);
+                // 箱子边框
+                ctx.strokeStyle = '#5D3A1A';
+                ctx.lineWidth = 2;
+                ctx.strokeRect(box.x, box.y, box.w, box.h);
+                // 箱子纹理
+                ctx.fillStyle = '#6B3410';
+                ctx.fillRect(box.x + 5, box.y + 5, box.w - 10, 2);
+                ctx.fillRect(box.x + 5, box.y + box.h - 7, box.w - 10, 2);
+                ctx.fillRect(box.x + 5, box.y + box.h/2 - 1, box.w - 10, 2);
+                // 箱子生命值条
+                ctx.fillStyle = 'rgba(0,0,0,0.5)';
+                ctx.fillRect(box.x, box.y - 15, box.w, 8);
+                ctx.fillStyle = '#2ecc71';
+                const healthPercent = box.health / box.maxHealth;
+                ctx.fillRect(box.x + 2, box.y - 13, (box.w - 4) * healthPercent, 4);
+                // 生命值条边框
+                ctx.strokeStyle = 'rgba(255,255,255,0.3)';
+                ctx.lineWidth = 1;
+                ctx.strokeRect(box.x, box.y - 15, box.w, 8);
+            }
+
+            // 绘制敌人
+            drawEnemies();
+
+            // 绘制火柴人
+            drawStickman();
+
+            ctx.restore();
+        }
+
+        function drawEnemies() {
+            for (let enemy of enemies) {
+                if (enemy.type === 'boss') {
+                    // 绘制中等Boss
+                    ctx.fillStyle = '#8e44ad'; // 紫色
+                    
+                    // 身体 - 更有形状
+                    ctx.beginPath();
+                    ctx.rect(enemy.x, enemy.y, enemy.w, enemy.h);
+                    ctx.fill();
+                    
+                    // 头部 - 更大更有特色
+                    ctx.beginPath();
+                    ctx.arc(enemy.x + enemy.w / 2, enemy.y - 20, 25, 0, Math.PI * 2);
+                    ctx.fill();
+                    
+                    // 眼睛 - 更大更有威慑力
+                    ctx.fillStyle = '#fff';
+                    ctx.beginPath();
+                    ctx.arc(enemy.x + enemy.w / 2 - 10, enemy.y - 22, 6, 0, Math.PI * 2);
+                    ctx.arc(enemy.x + enemy.w / 2 + 10, enemy.y - 22, 6, 0, Math.PI * 2);
+                    ctx.fill();
+                    
+                    // 瞳孔 - 红色，更有威胁感
+                    ctx.fillStyle = '#e74c3c';
+                    ctx.beginPath();
+                    ctx.arc(enemy.x + enemy.w / 2 - 10, enemy.y - 22, 3, 0, Math.PI * 2);
+                    ctx.arc(enemy.x + enemy.w / 2 + 10, enemy.y - 22, 3, 0, Math.PI * 2);
+                    ctx.fill();
+                    
+                    // 嘴巴 - 狞笑
+                    ctx.strokeStyle = '#000';
+                    ctx.lineWidth = 3;
+                    ctx.beginPath();
+                    ctx.arc(enemy.x + enemy.w / 2, enemy.y - 10, 10, 0, Math.PI);
+                    ctx.stroke();
+                    
+                    // 武器（大剑） - 更大更有特色
+                    ctx.fillStyle = '#34495e';
+                    ctx.fillRect(enemy.x - 30, enemy.y + 30, 140, 15);
+                    
+                    // 手臂
+                    ctx.fillStyle = '#8e44ad';
+                    ctx.fillRect(enemy.x - 10, enemy.y + 30, 20, 40);
+                    ctx.fillRect(enemy.x + enemy.w - 10, enemy.y + 30, 20, 40);
+                    
+                    // 腿部
+                    ctx.fillRect(enemy.x + 15, enemy.y + enemy.h, 20, 30);
+                    ctx.fillRect(enemy.x + enemy.w - 35, enemy.y + enemy.h, 20, 30);
+                    
+                    // 生命值条 - 更明显
+                    ctx.fillStyle = 'rgba(0,0,0,0.7)';
+                    ctx.fillRect(enemy.x - 20, enemy.y - 45, enemy.w + 40, 15);
+                    ctx.fillStyle = '#e74c3c';
+                    const healthPercent = enemy.health / enemy.maxHealth;
+                    ctx.fillRect(enemy.x - 18, enemy.y - 43, (enemy.w + 36) * healthPercent, 11);
+                    
+                    // 生命值文字
+                    ctx.fillStyle = '#fff';
+                    ctx.font = '12px Arial';
+                    ctx.textAlign = 'center';
+                    ctx.fillText('BOSS', enemy.x + enemy.w / 2, enemy.y - 33);
+                } else if (enemy.type === 'finalboss') {
+                    // 绘制最终Boss
+                    ctx.fillStyle = '#c0392b'; // 深红色
+                    
+                    // 身体 - 更大更有形状
+                    ctx.beginPath();
+                    ctx.rect(enemy.x, enemy.y, enemy.w, enemy.h);
+                    ctx.fill();
+                    
+                    // 头部 - 更大更有特色
+                    ctx.beginPath();
+                    ctx.arc(enemy.x + enemy.w / 2, enemy.y - 30, 40, 0, Math.PI * 2);
+                    ctx.fill();
+                    
+                    // 眼睛 - 更大更有威慑力
+                    ctx.fillStyle = '#fff';
+                    ctx.beginPath();
+                    ctx.arc(enemy.x + enemy.w / 2 - 15, enemy.y - 35, 10, 0, Math.PI * 2);
+                    ctx.arc(enemy.x + enemy.w / 2 + 15, enemy.y - 35, 10, 0, Math.PI * 2);
+                    ctx.fill();
+                    
+                    // 瞳孔 - 黄色，更有威胁感
+                    ctx.fillStyle = '#f1c40f';
+                    ctx.beginPath();
+                    ctx.arc(enemy.x + enemy.w / 2 - 15, enemy.y - 35, 5, 0, Math.PI * 2);
+                    ctx.arc(enemy.x + enemy.w / 2 + 15, enemy.y - 35, 5, 0, Math.PI * 2);
+                    ctx.fill();
+                    
+                    // 嘴巴 - 狞笑
+                    ctx.strokeStyle = '#000';
+                    ctx.lineWidth = 4;
+                    ctx.beginPath();
+                    ctx.arc(enemy.x + enemy.w / 2, enemy.y - 15, 15, 0, Math.PI);
+                    ctx.stroke();
+                    
+                    // 武器（双大剑） - 更大更有特色
+                    ctx.fillStyle = '#34495e';
+                    ctx.fillRect(enemy.x - 40, enemy.y + 40, 180, 20);
+                    
+                    // 手臂
+                    ctx.fillStyle = '#c0392b';
+                    ctx.fillRect(enemy.x - 15, enemy.y + 40, 30, 60);
+                    ctx.fillRect(enemy.x + enemy.w - 15, enemy.y + 40, 30, 60);
+                    
+                    // 腿部
+                    ctx.fillRect(enemy.x + 25, enemy.y + enemy.h, 30, 40);
+                    ctx.fillRect(enemy.x + enemy.w - 55, enemy.y + enemy.h, 30, 40);
+                    
+                    // 生命值条 - 更明显
+                    ctx.fillStyle = 'rgba(0,0,0,0.7)';
+                    ctx.fillRect(enemy.x - 30, enemy.y - 60, enemy.w + 60, 20);
+                    ctx.fillStyle = '#e74c3c';
+                    const healthPercent = enemy.health / enemy.maxHealth;
+                    ctx.fillRect(enemy.x - 28, enemy.y - 58, (enemy.w + 56) * healthPercent, 16);
+                    
+                    // 生命值文字
+                    ctx.fillStyle = '#fff';
+                    ctx.font = '16px Arial';
+                    ctx.textAlign = 'center';
+                    ctx.fillText('FINAL BOSS', enemy.x + enemy.w / 2, enemy.y - 40);
+                } else if (enemy.type === 'frog') {
+                    // 绘制青蛙敌人
+                    ctx.fillStyle = '#27ae60'; // 绿色
+                    
+                    // 青蛙跳跃动画
+                    const jumpOffset = Math.sin(enemy.animFrame) * 5;
+                    
+                    // 身体
+                    ctx.beginPath();
+                    ctx.arc(enemy.x + enemy.w / 2, enemy.y + enemy.h / 2 - jumpOffset, enemy.w / 2, 0, Math.PI * 2);
+                    ctx.fill();
+                    // 眼睛
+                    ctx.fillStyle = '#fff';
+                    ctx.beginPath();
+                    ctx.arc(enemy.x + enemy.w / 3, enemy.y + enemy.h / 3 - jumpOffset, 5, 0, Math.PI * 2);
+                    ctx.arc(enemy.x + 2 * enemy.w / 3, enemy.y + enemy.h / 3 - jumpOffset, 5, 0, Math.PI * 2);
+                    ctx.fill();
+                    // 瞳孔
+                    ctx.fillStyle = '#000';
+                    ctx.beginPath();
+                    ctx.arc(enemy.x + enemy.w / 3, enemy.y + enemy.h / 3 - jumpOffset, 2, 0, Math.PI * 2);
+                    ctx.arc(enemy.x + 2 * enemy.w / 3, enemy.y + enemy.h / 3 - jumpOffset, 2, 0, Math.PI * 2);
+                    ctx.fill();
+                    // 嘴巴
+                    ctx.strokeStyle = '#000';
+                    ctx.lineWidth = 2;
+                    ctx.beginPath();
+                    ctx.arc(enemy.x + enemy.w / 2, enemy.y + 2 * enemy.h / 3 - jumpOffset, 5, 0, Math.PI);
+                    ctx.stroke();
+                    // 腿
+                    ctx.strokeStyle = '#27ae60';
+                    ctx.lineWidth = 3;
+                    const legOffset = Math.sin(enemy.animFrame) * 5;
+                    ctx.beginPath();
+                    ctx.moveTo(enemy.x, enemy.y + enemy.h);
+                    ctx.lineTo(enemy.x - 10 + legOffset, enemy.y + enemy.h + 15);
+                    ctx.stroke();
+                    ctx.beginPath();
+                    ctx.moveTo(enemy.x + enemy.w, enemy.y + enemy.h);
+                    ctx.lineTo(enemy.x + enemy.w + 10 - legOffset, enemy.y + enemy.h + 15);
+                    ctx.stroke();
+                } else if (enemy.type === 'snake') {
+                    // 绘制小蛇敌人
+                    ctx.fillStyle = '#e67e22'; // 橙色
+                    
+                    // 蛇游动动画
+                    const waveOffset = Math.sin(enemy.animFrame) * 3;
+                    
+                    // 身体
+                    ctx.beginPath();
+                    ctx.ellipse(enemy.x + enemy.w / 2, enemy.y + enemy.h / 2 + waveOffset, enemy.w / 2, enemy.h / 2, 0, 0, Math.PI * 2);
+                    ctx.fill();
+                    // 头部
+                    ctx.beginPath();
+                    ctx.arc(enemy.x + enemy.w, enemy.y + enemy.h / 2 + waveOffset, enemy.w / 3, 0, Math.PI * 2);
+                    ctx.fill();
+                    // 眼睛
+                    ctx.fillStyle = '#fff';
+                    ctx.beginPath();
+                    ctx.arc(enemy.x + enemy.w - 5, enemy.y + enemy.h / 2 - 3 + waveOffset, 2, 0, Math.PI * 2);
+                    ctx.arc(enemy.x + enemy.w - 5, enemy.y + enemy.h / 2 + 3 + waveOffset, 2, 0, Math.PI * 2);
+                    ctx.fill();
+                    // 瞳孔
+                    ctx.fillStyle = '#000';
+                    ctx.beginPath();
+                    ctx.arc(enemy.x + enemy.w - 5, enemy.y + enemy.h / 2 - 3 + waveOffset, 1, 0, Math.PI * 2);
+                    ctx.arc(enemy.x + enemy.w - 5, enemy.y + enemy.h / 2 + 3 + waveOffset, 1, 0, Math.PI * 2);
+                    ctx.fill();
+                    // 舌头
+                    ctx.strokeStyle = '#e74c3c';
+                    ctx.lineWidth = 2;
+                    const tongueOffset = Math.sin(enemy.animFrame * 2) * 2;
+                    ctx.beginPath();
+                    ctx.moveTo(enemy.x + enemy.w + enemy.w / 3, enemy.y + enemy.h / 2 + waveOffset);
+                    ctx.lineTo(enemy.x + enemy.w + enemy.w / 3 + 5, enemy.y + enemy.h / 2 + 3 + tongueOffset + waveOffset);
+                    ctx.stroke();
+                } else if (enemy.type === 'monkey') {
+                    // 绘制猴子敌人
+                    ctx.fillStyle = '#8B4513'; // 棕色
+                    
+                    // 猴子跳跃动画
+                    const jumpOffset = Math.sin(enemy.animFrame) * 5;
+                    
+                    // 头部
+                    ctx.beginPath();
+                    ctx.arc(enemy.x + enemy.w / 2, enemy.y + 15 - jumpOffset, 15, 0, Math.PI * 2);
+                    ctx.fill();
+                    // 身体
+                    ctx.fillRect(enemy.x + 5, enemy.y + 30 - jumpOffset, enemy.w - 10, enemy.h - 20);
+                    // 眼睛
+                    ctx.fillStyle = '#fff';
+                    ctx.beginPath();
+                    ctx.arc(enemy.x + enemy.w / 2 - 5, enemy.y + 13 - jumpOffset, 3, 0, Math.PI * 2);
+                    ctx.arc(enemy.x + enemy.w / 2 + 5, enemy.y + 13 - jumpOffset, 3, 0, Math.PI * 2);
+                    ctx.fill();
+                    // 瞳孔
+                    ctx.fillStyle = '#000';
+                    ctx.beginPath();
+                    ctx.arc(enemy.x + enemy.w / 2 - 5, enemy.y + 13 - jumpOffset, 1, 0, Math.PI * 2);
+                    ctx.arc(enemy.x + enemy.w / 2 + 5, enemy.y + 13 - jumpOffset, 1, 0, Math.PI * 2);
+                    ctx.fill();
+                    // 耳朵
+                    ctx.beginPath();
+                    ctx.arc(enemy.x + 5, enemy.y + 10 - jumpOffset, 5, 0, Math.PI * 2);
+                    ctx.arc(enemy.x + enemy.w - 5, enemy.y + 10 - jumpOffset, 5, 0, Math.PI * 2);
+                    ctx.fill();
+                    // 尾巴
+                    ctx.strokeStyle = '#8B4513';
+                    ctx.lineWidth = 3;
+                    const tailOffset = Math.sin(enemy.animFrame) * 5;
+                    ctx.beginPath();
+                    ctx.moveTo(enemy.x + enemy.w - 5, enemy.y + enemy.h - 10 - jumpOffset);
+                    ctx.quadraticCurveTo(enemy.x + enemy.w + 10 + tailOffset, enemy.y + enemy.h - 5 - jumpOffset, enemy.x + enemy.w + 5, enemy.y + enemy.h + 10 - jumpOffset);
+                    ctx.stroke();
+                } else {
+                    // 普通敌人
+                    ctx.fillStyle = '#c0392b'; // 暗红色
+                    ctx.beginPath();
+                    ctx.arc(enemy.x + enemy.w / 2, enemy.y + enemy.h - 10, 10, 0, Math.PI, true);
+                    ctx.fill();
+                    ctx.fillRect(enemy.x, enemy.y, enemy.w, enemy.h - 10);
+                }
+            }
+        }
+
+        function drawStickman() {
+            ctx.save();
+            ctx.translate(player.x + player.width / 2, player.y + player.height / 2);
+            if (!player.facingRight) ctx.scale(-1, 1);
+
+            // 受伤闪烁效果
+            if (player.isInvincible && Math.floor(player.invincibleTimer / 6) % 2 === 0) {
+                ctx.globalAlpha = 0.5;
+            }
+
+            ctx.strokeStyle = player.color;
+            ctx.lineWidth = 3;
+            ctx.lineCap = 'round';
+            ctx.lineJoin = 'round';
+
+            let legAngle = 0, armAngle = 0, bodyLean = 0;
+            const animSpeed = player.animFrame;
+
+            switch(player.state) {
+                case 'run':
+                    legAngle = Math.sin(animSpeed) * 0.8;
+                    armAngle = Math.cos(animSpeed) * 0.8;
+                    bodyLean = 0.2;
+                    break;
+                case 'jump':
+                    legAngle = -0.5; armAngle = -0.8; bodyLean = -0.1;
+                    break;
+                case 'fall':
+                    legAngle = 0.2; armAngle = 0.8; bodyLean = 0.1;
+                    break;
+                case 'hurt':
+                    legAngle = 0.5; armAngle = -1; bodyLean = 0.3;
+                    break;
+                case 'attack':
+                    // 根据攻击方向调整身体倾斜和手臂角度
+                    bodyLean = 0.3 * player.attackDirection;
+                    // 当攻击方向为向左时，手臂角度应该调整为Math.PI / 2
+                    armAngle = -Math.PI / 2 * player.attackDirection; // 双手向前
+                    legAngle = -0.2 * player.attackDirection; // 一条腿向后蹬
+                    break;
+            }
+
+            // 身体
+            ctx.beginPath();
+            ctx.moveTo(0, -player.height/2 + 12);
+            ctx.lineTo(Math.sin(bodyLean) * 10, player.height/2 - 15);
+            ctx.stroke();
+
+            // 头
+            ctx.beginPath();
+            ctx.arc(0, -player.height/2 + 6, 6, 0, Math.PI * 2);
+            ctx.fillStyle = player.color;
+            ctx.fill();
+
+            // 腿
+            ctx.beginPath();
+            ctx.moveTo(Math.sin(bodyLean) * 10, player.height/2 - 15);
+            ctx.lineTo(Math.sin(bodyLean) * 10 + Math.sin(legAngle) * 15, player.height/2 - 15 + Math.cos(legAngle) * 15);
+            ctx.stroke();
+            ctx.beginPath();
+            ctx.moveTo(Math.sin(bodyLean) * 10, player.height/2 - 15);
+            ctx.lineTo(Math.sin(bodyLean) * 10 + Math.sin(-legAngle) * 15, player.height/2 - 15 + Math.cos(-legAngle) * 15);
+            ctx.stroke();
+
+            // 手臂
+            ctx.beginPath();
+            ctx.moveTo(0, -player.height/2 + 20);
+            ctx.lineTo(Math.sin(armAngle) * 12, -player.height/2 + 20 + Math.cos(armAngle) * 12);
+            ctx.stroke();
+            ctx.beginPath();
+            ctx.moveTo(0, -player.height/2 + 20);
+            ctx.lineTo(Math.sin(armAngle) * 10, -player.height/2 + 20 + Math.cos(armAngle) * 10);
+            ctx.stroke();
+            
+            // 绘制金箍棒
+            ctx.save();
+            let staffX = 0, staffY = 0, staffAngle = 0;
+            const staffLength = 50;
+            const goldLength = staffLength * 0.15; // 两端金黄色部分占比15%
+            const redLength = staffLength * 0.7; // 中间红色部分占比70%
+            
+            switch(player.state) {
+                case 'idle':
+                    // 站立时，扛着金箍棒
+                    staffX = 0;
+                    staffY = -player.height/2 + 10;
+                    staffAngle = 0;
+                    break;
+                case 'run':
+                    // 跑步时，扛着金箍棒
+                    staffX = 0;
+                    staffY = -player.height/2 + 10;
+                    staffAngle = Math.sin(animSpeed) * 0.2;
+                    break;
+                case 'jump':
+                case 'fall':
+                    // 跳跃/下落时，金箍棒向前
+                    staffX = 15;
+                    staffY = -5;
+                    staffAngle = 0;
+                    break;
+                case 'attack':
+                    // 攻击时，金箍棒直线攻击并米字型旋转
+                    const attackProgress = player.attackProgress;
+                    const attackRange = 180;
+                    const distance = attackRange * Math.min(attackProgress * 2, 1) * (attackProgress < 0.5 ? 1 : 2 - attackProgress * 2);
+                    
+                    // 计算金箍棒的位置
+                    staffX = distance * player.attackDirection;
+                    staffY = 0;
+                    staffAngle = attackProgress * Math.PI * 12; // 米字型旋转，12圈，速度更快
+                    
+                    // 攻击时的光效
+                    ctx.shadowBlur = 20;
+                    ctx.shadowColor = '#ffd700';
+                    break;
+            }
+            
+            ctx.translate(staffX, staffY);
+            ctx.rotate(staffAngle);
+            
+            // 攻击时添加光效
+            if (player.state === 'attack') {
+                ctx.shadowBlur = 20;
+                ctx.shadowColor = '#ffd700';
+            }
+            
+            // 绘制金箍棒两端的金黄色部分
+            ctx.fillStyle = '#ffd700'; // 金黄色
+            ctx.fillRect(-staffLength/2, -2, goldLength, 4); // 宽度缩小到原来的三分之二
+            ctx.fillRect(staffLength/2 - goldLength, -2, goldLength, 4);
+            
+            // 绘制金箍棒中间的红色部分
+            ctx.fillStyle = '#e74c3c'; // 红色
+            ctx.fillRect(-staffLength/2 + goldLength, -2, redLength, 4);
+            
+            // 重置阴影
+            ctx.shadowBlur = 0;
+            
+            ctx.restore();
+            
+            // 攻击时添加击打特效
+            if (player.state === 'attack') {
+                const attackProgress = 1 - (player.attackTimer / 15);
+                if (attackProgress > 0.5 && attackProgress < 0.8) {
+                    ctx.fillStyle = 'rgba(255, 215, 0, 0.8)';
+                    ctx.beginPath();
+                    // 特效位置与攻击方向一致
+                    ctx.arc(20 * player.attackDirection, 0, 10 * (attackProgress - 0.5) * 5, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+            }
+
+            // 围巾
+            ctx.strokeStyle = player.scarfColor;
+            ctx.lineWidth = 4;
+            ctx.beginPath();
+            ctx.moveTo(0, -player.height/2 + 14);
+            const scarfWave = Math.sin(animSpeed * 0.5) * 5 - player.vx * 0.5;
+            ctx.quadraticCurveTo(-10, -player.height/2 + 10 + scarfWave, -20 - Math.abs(player.vx), -player.height/2 + 15 - scarfWave);
+            ctx.stroke();
+
+            // 护盾效果
+            if (player.shield > 0) {
+                const shieldSize = player.height * 1.5 + Math.sin(animSpeed) * 5;
+                ctx.strokeStyle = '#3498db';
+                ctx.lineWidth = 3;
+                ctx.shadowBlur = 15;
+                ctx.shadowColor = '#3498db';
+                ctx.beginPath();
+                ctx.arc(0, 0, shieldSize / 2, 0, Math.PI * 2);
+                ctx.stroke();
+                ctx.shadowBlur = 0;
+            }
+
+            ctx.restore();
+        }
+
+        // --- 控制逻辑 ---
+
+        window.addEventListener('keydown', (e) => {
+            if (gameState !== 'playing') return;
+            if (e.code === 'ArrowLeft' || e.code === 'KeyA') keys.left = true;
+            if (e.code === 'ArrowRight' || e.code === 'KeyD') keys.right = true;
+            if (e.code === 'ArrowUp' || e.code === 'KeyW' || e.code === 'Space') {
+                if (!keys.up) jump();
+                keys.up = true;
+            }
+            if (e.code === 'KeyJ') keys.attack = true;
+        });
+        window.addEventListener('keyup', (e) => {
+            if (e.code === 'ArrowLeft' || e.code === 'KeyA') keys.left = false;
+            if (e.code === 'ArrowRight' || e.code === 'KeyD') keys.right = false;
+            if (e.code === 'ArrowUp' || e.code === 'KeyW' || e.code === 'Space') keys.up = false;
+            if (e.code === 'KeyJ') keys.attack = false;
+        });
+
+        window.addEventListener('touchstart', (e) => {
+            if (gameState !== 'playing') return;
+            e.preventDefault();
+            
+            // 检测是否为移动设备
+            const isMobile = window.innerWidth < 768;
+            
+            for (let i = 0; i < e.changedTouches.length; i++) {
+                const touch = e.changedTouches[i];
+                if (attackBtn.contains(touch.target)) continue;
+
+                if (isMobile) {
+                    // 手机端：适应横屏旋转
+                    if (touch.clientY < window.innerHeight / 2) {
+                        isTouchingLeftHalf = true;
+                        touchStartX = touch.clientY;
+                        touchCurrentX = touch.clientY;
+                    } else {
+                        jump();
+                    }
+                } else {
+                    // 桌面端：正常逻辑
+                    if (touch.clientX < width / 2) {
+                        isTouchingLeftHalf = true;
+                        touchStartX = touch.clientX;
+                        touchCurrentX = touch.clientX;
+                    } else {
+                        jump();
+                    }
+                }
+            }
+            updateTouchMovement();
+        }, { passive: false });
+
+        window.addEventListener('touchmove', (e) => {
+            if (gameState !== 'playing' || !isTouchingLeftHalf) return;
+            e.preventDefault();
+            
+            // 检测是否为移动设备
+            const isMobile = window.innerWidth < 768;
+            
+            for (let i = 0; i < e.changedTouches.length; i++) {
+                const touch = e.changedTouches[i];
+                if (isMobile) {
+                    // 手机端：适应横屏旋转
+                    if (touch.clientY < window.innerHeight / 2) {
+                        touchCurrentX = touch.clientY;
+                    }
+                } else {
+                    // 桌面端：正常逻辑
+                    if (touch.clientX < width / 2) {
+                        touchCurrentX = touch.clientX;
+                    }
+                }
+            }
+            updateTouchMovement();
+        }, { passive: false });
+
+        window.addEventListener('touchend', (e) => {
+            if (gameState !== 'playing') return;
+            
+            // 检测是否为移动设备
+            const isMobile = window.innerWidth < 768;
+            
+            let leftTouchStillActive = false;
+            for (let i = 0; i < e.touches.length; i++) {
+                if (isMobile) {
+                    // 手机端：适应横屏旋转
+                    if (e.touches[i].clientY < window.innerHeight / 2) {
+                        leftTouchStillActive = true;
+                        break;
+                    }
+                } else {
+                    // 桌面端：正常逻辑
+                    if (e.touches[i].clientX < width / 2) {
+                        leftTouchStillActive = true;
+                        break;
+                    }
+                }
+            }
+            if (!leftTouchStillActive) {
+                isTouchingLeftHalf = false;
+                keys.left = false;
+                keys.right = false;
+            }
+        }, { passive: false });
+
+        function updateTouchMovement() {
+            if (!isTouchingLeftHalf) return;
+            const diff = touchCurrentX - touchStartX;
+            const deadzone = 15;
+            if (diff > deadzone) {
+                keys.right = true; keys.left = false;
+            } else if (diff < -deadzone) {
+                keys.left = true; keys.right = false;
+            } else {
+                keys.left = false; keys.right = false;
+            }
+        }
+
+        // 按钮事件
+        attackBtn.addEventListener('click', () => { if(gameState === 'playing') keys.attack = true; });
+        attackBtn.addEventListener('touchstart', (e) => { e.preventDefault(); if(gameState === 'playing') keys.attack = true; });
+
+        document.getElementById('start-btn').addEventListener('click', () => {
+            // 隐藏开始界面
+            document.getElementById('start-screen').style.display = 'none';
+            
+            // 显示教学界面
+            const tutorialScreen = document.createElement('div');
+            tutorialScreen.style.cssText = `
+                position: fixed;
+                top: 0;
+                left: 0;
+                width: 100%;
+                height: 100%;
+                background: rgba(0, 0, 0, 0.9);
+                color: white;
+                display: flex;
+                flex-direction: column;
+                justify-content: center;
+                align-items: center;
+                z-index: 1000;
+                text-align: center;
+            `;
+            
+            const tutorialContent = document.createElement('div');
+            tutorialContent.style.cssText = `
+                background: rgba(255, 255, 255, 0.1);
+                padding: 40px;
+                border-radius: 10px;
+                box-shadow: 0 0 20px rgba(255, 255, 255, 0.3);
+                max-width: 500px;
+            `;
+            
+            tutorialContent.innerHTML = `
+                <h1 style="color: #3498db; margin-bottom: 30px;">游戏说明</h1>
+                <p style="font-size: 20px; margin-bottom: 20px;">1-4为教学关卡</p>
+                <p style="font-size: 20px; margin-bottom: 20px;">玩法：利用护盾通关</p>
+                <p style="font-size: 20px; margin-bottom: 40px;">去挑战最终boss吧</p>
+                <button id="start-game-btn" class="btn" style="padding: 15px 30px; font-size: 18px;">开始游戏</button>
+            `;
+            
+            tutorialScreen.appendChild(tutorialContent);
+            document.body.appendChild(tutorialScreen);
+            
+            // 开始游戏按钮点击事件
+            document.getElementById('start-game-btn').addEventListener('click', () => {
+                document.body.removeChild(tutorialScreen);
+                settings.difficulty = 'hard'; // 默认困难
+                currentLevel = 1;
+                startGame();
+            });
+        });
+        document.getElementById('restart-btn').addEventListener('click', startGame);
+        nextLevelBtn.addEventListener('click', () => {
+            if (currentLevel >= MAX_LEVELS) {
+                // 隐藏通关屏幕
+                levelCompleteScreen.style.display = 'none';
+                
+                // 显示制作人员窗口
+                const creditsWindow = document.createElement('div');
+                creditsWindow.style.cssText = `
+                    position: fixed;
+                    top: 50%;
+                    left: 50%;
+                    transform: translate(-50%, -50%);
+                    background: rgba(0, 0, 0, 0.8);
+                    color: white;
+                    padding: 30px;
+                    border-radius: 10px;
+                    z-index: 1000;
+                    text-align: center;
+                    font-size: 24px;
+                    box-shadow: 0 0 20px rgba(255, 255, 255, 0.5);
+                `;
+                creditsWindow.innerHTML = '<h2>制作人员</h2><p>draw: Furina</p>';
+                
+                const closeBtn = document.createElement('button');
+                closeBtn.innerText = '作者就这？';
+                closeBtn.style.cssText = `
+                    margin-top: 20px;
+                    padding: 10px 20px;
+                    font-size: 16px;
+                    border: none;
+                    border-radius: 5px;
+                    background: #3498db;
+                    color: white;
+                    cursor: pointer;
+                `;
+                closeBtn.addEventListener('click', () => {
+                    document.body.removeChild(creditsWindow);
+                    // 关闭后重新开始游戏
+                    currentLevel = 1;
+                    startGame();
+                });
+                
+                creditsWindow.appendChild(closeBtn);
+                document.body.appendChild(creditsWindow);
+            } else {
+                currentLevel++;
+                startGame();
+            }
+        });
+
+        // 设置相关事件 - 只绑定存在的元素
+        const settingsBtn = document.getElementById('settings-btn');
+        if (settingsBtn) {
+            settingsBtn.addEventListener('click', () => {
+                startScreen.style.display = 'none';
+                document.getElementById('settings-screen').style.display = 'flex';
+            });
+        }
+
+        const backBtn = document.getElementById('back-btn');
+        if (backBtn) {
+            backBtn.addEventListener('click', () => {
+                document.getElementById('settings-screen').style.display = 'none';
+                startScreen.style.display = 'flex';
+            });
+        }
+
+        const volumeSlider = document.getElementById('volume-slider');
+        if (volumeSlider) {
+            volumeSlider.addEventListener('input', (e) => {
+                settings.volume = parseInt(e.target.value) / 100;
+                setVolume(settings.volume);
+            });
+        }
+
+        const difficultySelect = document.getElementById('difficulty-select');
+        if (difficultySelect) {
+            difficultySelect.addEventListener('change', (e) => {
+                settings.difficulty = e.target.value;
+            });
+        }
+
+        // 摇杆触摸事件处理
+        if (joystick) {
+            joystick.addEventListener('touchstart', (e) => {
+                if (gameState !== 'playing') return;
+                e.preventDefault();
+                const touch = e.changedTouches[0];
+                const rect = joystick.getBoundingClientRect();
+                joystickStartX = touch.clientX - rect.left;
+                joystickStartY = touch.clientY - rect.top;
+                isJoystickActive = true;
+            }, { passive: false });
+
+            window.addEventListener('touchmove', (e) => {
+                if (gameState !== 'playing' || !isJoystickActive) return;
+                e.preventDefault();
+                const touch = e.changedTouches[0];
+                const rect = joystick.getBoundingClientRect();
+                const currentX = touch.clientX - rect.left;
+                const currentY = touch.clientY - rect.top;
+                
+                const deltaX = currentX - joystickStartX;
+                const deltaY = currentY - joystickStartY;
+                const distance = Math.sqrt(deltaX * deltaX + deltaY * deltaY);
+                const normalizedDistance = Math.min(distance, joystickMaxDistance) / joystickMaxDistance;
+                
+                // 更新摇杆旋钮位置
+                if (joystickKnob) {
+                    const knobX = 25 + deltaX * normalizedDistance;
+                    const knobY = 25 + deltaY * normalizedDistance;
+                    joystickKnob.style.left = knobX + 'px';
+                    joystickKnob.style.top = knobY + 'px';
+                }
+                
+                // 控制玩家移动
+                if (Math.abs(deltaX) > Math.abs(deltaY)) {
+                    // 左右移动
+                    if (deltaX > 10) {
+                        keys.right = true;
+                        keys.left = false;
+                    } else if (deltaX < -10) {
+                        keys.left = true;
+                        keys.right = false;
+                    } else {
+                        keys.left = false;
+                        keys.right = false;
+                    }
+                } else {
+                    // 上下移动（暂时只处理跳跃）
+                    if (deltaY < -10) {
+                        jump();
+                    }
+                }
+            }, { passive: false });
+
+            window.addEventListener('touchend', (e) => {
+                if (gameState !== 'playing' || !isJoystickActive) return;
+                isJoystickActive = false;
+                // 重置摇杆旋钮位置
+                if (joystickKnob) {
+                    joystickKnob.style.left = '25px';
+                    joystickKnob.style.top = '25px';
+                }
+                // 停止移动
+                keys.left = false;
+                keys.right = false;
+            }, { passive: false });
+        }
+
+        // 跳跃按钮事件
+        if (jumpBtn) {
+            jumpBtn.addEventListener('touchstart', (e) => {
+                if (gameState === 'playing') {
+                    e.preventDefault();
+                    jump();
+                }
+            }, { passive: false });
+        }
+
+        window.addEventListener('resize', resize);
+        resize();
+    </script>
+</body>
+</html>
